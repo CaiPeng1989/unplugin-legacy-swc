@@ -89,15 +89,34 @@ jobs:
           fi
 
       # Uses npm Trusted Publishing (OIDC) with --provenance when NPM_TOKEN is
-      # absent (recommended). NPM_TOKEN is only a fallback for the first publish
-      # before a Trusted Publisher can be configured on npmjs.com.
+      # absent (recommended). Native `npm publish` is used for OIDC so pnpm's
+      # workspace `registries.default` mirror never interferes with token exchange.
       - name: Publish to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            echo "//registry.npmjs.org/:_authToken=$NODE_AUTH_TOKEN" >> .npmrc
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" >> .npmrc
             pnpm publish --registry=https://registry.npmjs.org/ --access public --no-git-checks
-          else
-            pnpm publish --registry=https://registry.npmjs.org/ --provenance --access public --no-git-checks
+            exit 0
           fi
+
+          pkg=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+
+          npm install -g npm@latest
+          if npm publish --registry=https://registry.npmjs.org/ --provenance --access public --no-git-checks --loglevel=http; then
+            for i in 1 2 3 4 5 6; do
+              if [ "$(npm view "$pkg@$version" version --registry=https://registry.npmjs.org/ 2>/dev/null || true)" = "$version" ]; then
+                echo "Verified $pkg@$version on registry.npmjs.org"
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "Package not visible after publish; listing staged packages:"
+            npm stage list "$pkg" --registry=https://registry.npmjs.org/ || true
+            exit 1
+          fi
+          echo "npm publish failed; listing staged packages for diagnostics:"
+          npm stage list "$pkg" --registry=https://registry.npmjs.org/ || true
+          exit 1
