@@ -32,6 +32,7 @@ function resolveChunkPlaceholders(
     if (!chunk.preliminaryFileName) continue
     const preliminary = path.posix.basename(chunk.preliminaryFileName)
     if (preliminary === path.posix.basename(chunk.fileName)) continue
+    if (!result.includes(preliminary)) continue
     result = result.replaceAll(preliminary, path.posix.basename(chunk.fileName))
   }
   return result

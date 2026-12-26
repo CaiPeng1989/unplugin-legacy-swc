@@ -441,6 +441,13 @@ export async function transformLegacyChunk({
 
 /** Replace `__VITE_IS_LEGACY__` / `__VITE_IS_MODERN__` in a modern chunk. */
 export function replaceEnvMarkersInModernChunk(code: string): string {
+  if (
+    !code.includes(legacyEnvVarMarker) &&
+    !code.includes(modernEnvVarMarker) &&
+    !code.includes('import.meta.env.LEGACY')
+  ) {
+    return code
+  }
   return code
     .replaceAll(legacyEnvVarMarker, 'false')
     .replaceAll(modernEnvVarMarker, 'true')

@@ -21,21 +21,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 12.31.0
           run_install: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
+
+      - name: Verify tag matches package version
+        run: |
+          node -e "
+          const pkg = require('./package.json');
+          const tag = process.env.GITHUB_REF_NAME;
+          if (tag !== 'v' + pkg.version) {
+            console.error('Tag ' + tag + ' does not match package.json version ' + pkg.version);
+            process.exit(1);
+          }
+          "
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -52,11 +63,17 @@ jobs:
           echo '::error::Chrome not found; install Chrome or set CHROME_PATH'
           exit 1
 
+      - name: Build
+        run: pnpm run build
+
+      - name: Format check
+        run: pnpm exec oxfmt --check .
+
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Build
-        run: pnpm run build
+      - name: Lint
+        run: pnpm run lint
 
       - name: Test
         run: pnpm test
@@ -72,8 +89,8 @@ jobs:
           fi
 
       # Uses npm Trusted Publishing (OIDC) with --provenance when NPM_TOKEN is
-      # absent. To use a classic token instead, add NPM_TOKEN to repository
-      # secrets and enable Trusted Publishing on npmjs.com for this package.
+      # absent (recommended). NPM_TOKEN is only a fallback for the first publish
+      # before a Trusted Publisher can be configured on npmjs.com.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
