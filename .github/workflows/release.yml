@@ -80,7 +80,7 @@ jobs:
         run: |
           if [ -n "$NODE_AUTH_TOKEN" ]; then
             echo "//registry.npmjs.org/:_authToken=$NODE_AUTH_TOKEN" >> .npmrc
-            pnpm publish --access public --no-git-checks
+            pnpm publish --registry=https://registry.npmjs.org/ --access public --no-git-checks
           else
-            pnpm publish --provenance --access public --no-git-checks
+            pnpm publish --registry=https://registry.npmjs.org/ --provenance --access public --no-git-checks
           fi
