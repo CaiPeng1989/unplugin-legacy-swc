@@ -6,6 +6,7 @@ import type { JsMinifyOptions, Output } from '@swc/core'
 import browserslist from 'browserslist'
 import MagicString from 'magic-string'
 import { legacyEnvVarMarker, legacyHelpersGlobal, modernEnvVarMarker } from '../constants'
+import { swcHelperVarPrefix, swcHelpers } from './swc-helpers.generated'
 
 const require = createRequire(import.meta.url)
 
@@ -85,6 +86,8 @@ function polyfillTarget(targets: SwcTargets): SwcTargets | undefined {
 const polyfillImportRE = /["']((?:core-js|regenerator-runtime)\/[^"']+)["']/g
 const coreJsSideEffectImportRE = /^[ \t]*import[ \t]+["']core-js\/[^"']+["'];?[ \t]*\r?\n?/gm
 const helperSpecifierRE = /["'](@swc\/helpers\/_\/[^"']+)["']/g
+const helperImportRE =
+  /^[ \t]*import[ \t]*\{[ \t]*_ as ([_$a-zA-Z][_$a-zA-Z0-9]*)[ \t]*\}[ \t]*from[ \t]*(["'])@swc\/helpers\/_\/([_a-zA-Z0-9]+)\2[ \t]*;?[ \t]*\r?\n?/gm
 
 // Obsolete proposal modules forcefully replace standard Set methods; keep
 // SWC's stable es.set.*.v2 polyfills instead (mirrors @vitejs/plugin-legacy).
@@ -120,8 +123,37 @@ function getHelpersDir(): string {
 /**
  * Inline external `@swc/helpers/_/*` imports emitted by swc-next into the chunk
  * itself, keeping all other imports external so code-splitting references survive.
+ *
+ * Helper snippets are pre-bundled statically in `swc-helpers.generated.ts`, so
+ * the common path is pure string substitution without bundling the whole chunk
+ * with esbuild. Unknown helper names or unexpected import shapes fall back to
+ * the esbuild bundler.
  */
 async function inlineSwcHelpers(code: string, sourceMaps: boolean): Promise<string> {
+  // A pre-existing identifier with the generated prefix would collide with the
+  // static snippets; use the bundler fallback in that rare case.
+  if (code.includes(swcHelperVarPrefix)) return inlineSwcHelpersWithEsbuild(code, sourceMaps)
+
+  const snippets: string[] = []
+  const seen = new Set<string>()
+  const replaced = code.replace(
+    helperImportRE,
+    (line, local: string, _quote: string, name: string) => {
+      const snippet = swcHelpers[name]
+      if (!snippet) return line
+      if (!seen.has(name)) {
+        seen.add(name)
+        snippets.push(snippet)
+      }
+      return `var ${local} = ${swcHelperVarPrefix}${name};`
+    }
+  )
+  if (replaced.includes('@swc/helpers/')) return inlineSwcHelpersWithEsbuild(code, sourceMaps)
+  return `${snippets.join('\n')}\n${replaced}`
+}
+
+/** Fallback for helper shapes not covered by the static map. */
+async function inlineSwcHelpersWithEsbuild(code: string, sourceMaps: boolean): Promise<string> {
   const esbuild = await import('esbuild')
   const result = await esbuild.build({
     stdin: {

@@ -70,7 +70,7 @@ pnpm --dir playground/rsbuild exec rsbuild build
 ## 4. 必须维持的关键约束
 
 1. **公开参数对齐 `@vitejs/plugin-legacy`**：10 个参数及默认值不变（`targets`、`modernTargets`、`polyfills`、`additionalLegacyPolyfills`、`additionalModernPolyfills`、`modernPolyfills`、`renderLegacyChunks`、`renderModernChunks`、`externalSystemJS`、`assumptions`）。不要新增与官方不同的公开选项。
-2. **`@swc/helpers` 必须内联进每个 legacy chunk**：swc-next 固定外部化 helper，SystemJS 模式采用三段流程（swc-next `module: 'preserve'` → esbuild 仅内联 `@swc/helpers/*` → swc-next `module: 'systemjs'`）。绝不要把 `@swc/helpers/_/*` 作为裸模块名写进 `System.register` 依赖数组或注册成命名 SystemJS 模块（裸标识符解析失败）。
+2. **`@swc/helpers` 必须内联进每个 legacy chunk**：swc-next 固定外部化 helper，SystemJS 模式采用三段流程（swc-next `module: 'preserve'` → 静态内联 `@swc/helpers/*` → swc-next `module: 'systemjs'`）。静态内联来自构建期脚本 `scripts/generate-helpers.ts` 预打包生成的 `src/core/swc-helpers.generated.ts`（`pnpm build:helpers` 在 `pnpm build` 前自动执行，产物已提交）；仅对未知 helper 名或非标准 import 形态回退到 esbuild 整块打包。绝不要把 `@swc/helpers/_/*` 作为裸模块名写进 `System.register` 依赖数组或注册成命名 SystemJS 模块（裸标识符解析失败）。
 3. **SystemJS 输出不包外层 IIFE**：helper 与用户变量都在 `System.register` 的 `declare` 回调内，顶层只有 `System.register(...)`；仅非 SystemJS 的 script 格式（Farm）保留外层 IIFE 做作用域隔离。
 4. **swc-next 解析模式**：对 `.js` 文件名必须显式传 `parser: { sourceType: 'module', lang: 'js' }`，否则按 script 解析并输出 CJS `require`，导致无法包成 `System.register` 且残留原生 `import()`。
 5. **ES5 安全**：legacy polyfill chunk 与 global helper registry 的 esbuild `target` 必须为 `'es5'`；ES5 浏览器目标（如 IE11）走 `@swc/core` 回退分支。
@@ -78,7 +78,7 @@ pnpm --dir playground/rsbuild exec rsbuild build
 7. **CSP 片段稳定性**：`src/snippets.ts` 中 `safari10NoModuleFix`、`systemJSInlineCode`、`detectModernBrowserCode`、`dynamicFallbackInlineCode` 字符串被 `cspHashes` 按内容做 SHA-256，改动内容会破坏 CSP hash 稳定性，除非同步更新对外 `cspHashes` 约定。
 8. **依赖边界**：`dependencies`（11 个）全部为运行时直接引用，含必需的 `esbuild`（polyfill 打包、helper 内联、legacy 压缩）；不得把 `esbuild` 再同时声明为 peer。框架与 `@swc/core` 放 optional `peerDependencies`，不要加入 `dependencies`。`devDependencies` 不进入消费端。
 9. **构建产物命名**：`tsdown.config.ts` 的 `fixedExtension: false` 不能改（否则输出 `.mjs/.d.mts` 与 `exports` 的 `./dist/*.js` 不匹配）。修改 `exports` 时同步 `src/*.ts` 入口与 `tsdown.config.ts`。
-10. **源码语言**：`playground/` 与 `test/` 下保持纯 TypeScript，不新增 `.js`/`.mjs`/`.cjs` 源码。Rspack 测试用 `builtin:swc-loader`，Webpack 测试用 `experiments.typescript: true` + 规则 `resolve: { fullySpecified: false }`。
+10. **源码语言**：`scripts/`、`playground/` 与 `test/` 下保持纯 TypeScript，不新增 `.js`/`.mjs`/`.cjs` 源码（脚本由 Node ≥22 直接运行 `.ts`）。Rspack 测试用 `builtin:swc-loader`，Webpack 测试用 `experiments.typescript: true` + 规则 `resolve: { fullySpecified: false }`。
 
 ## 5. 已知限制
 

@@ -1,3 +1,4 @@
+import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import {
   detectPolyfills,
@@ -6,6 +7,7 @@ import {
   transformLegacyChunk
 } from '../src/core/swc'
 import { buildPolyfillChunk } from '../src/core/polyfills'
+import { swcHelperVarPrefix, swcHelpers } from '../src/core/swc-helpers.generated'
 
 const ie11 = ['ie >= 11']
 
@@ -70,6 +72,7 @@ console.log(x, v, __VITE_IS_LEGACY__);`,
     })
     expect(result.code.trim().startsWith('System.register(')).toBe(true)
     expect(result.code).not.toContain('@swc/helpers/')
+    expect(result.code).toContain(swcHelperVarPrefix)
     expect(result.code).not.toContain('??')
     expect(result.code).toContain('true')
     expect(result.code).not.toContain('__VITE_IS_LEGACY__')
@@ -114,5 +117,51 @@ console.log(new Box().inc());`,
       fileName: (hash) => `polyfills-legacy-${hash}.js`
     })
     expect(globalChunk!.code).toContain('__unpluginLegacyHelpers')
+  })
+
+  it('ships self-contained static snippets for every @swc/helpers entry', () => {
+    const names = Object.keys(swcHelpers)
+    expect(names.length).toBeGreaterThan(100)
+    for (const name of names) {
+      const context: Record<string, unknown> = {}
+      vm.runInNewContext(swcHelpers[name], context)
+      if (typeof context[`${swcHelperVarPrefix}${name}`] !== 'function') {
+        throw new Error(`Static helper snippet is not callable: ${name}`)
+      }
+    }
+  })
+
+  it('runs statically inlined helpers with nested dependencies in SystemJS', async () => {
+    const result = await transformLegacyChunk({
+      code: `export async function load() { return { ...(await Promise.resolve({ a: 1 })) }; }
+export class Box { #n = 1; inc() { return ++this.#n; } }`,
+      filename: 'nested.js',
+      targets: ['iOS >= 10', 'Android >= 5'],
+      assumptions: {},
+      toSystemJS: true
+    })
+    expect(result.code).not.toContain('@swc/helpers/')
+    expect(result.code).toContain(`${swcHelperVarPrefix}_async_to_generator`)
+    expect(result.code).toContain(`${swcHelperVarPrefix}_object_spread`)
+
+    const exportsObj: Record<string, any> = {}
+    const fakeSystem = {
+      register(
+        _deps: string[],
+        declare: (
+          setExport: (name: string | Record<string, unknown>, value?: unknown) => void,
+          module: unknown
+        ) => { execute?: () => void } | undefined
+      ) {
+        const declared = declare((name: string | Record<string, unknown>, value: unknown) => {
+          if (typeof name === 'string') exportsObj[name] = value
+          else Object.assign(exportsObj, name)
+        }, {})
+        declared?.execute?.()
+      }
+    }
+    vm.runInNewContext(result.code, { System: fakeSystem, console })
+    expect(await exportsObj.load()).toEqual({ a: 1 })
+    expect(new exportsObj.Box().inc()).toBe(2)
   })
 })
