@@ -1,0 +1,11 @@
+registries:
+  default: https://registry.npmmirror.com/
+allowBuilds:
+  '@swc/core': true
+  '@swc-next/core': true
+  core-js: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - webpack@5.114.4
+overrides:
+  typescript: 'npm:typescript-native-bridge'

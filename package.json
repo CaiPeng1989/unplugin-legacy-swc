@@ -1,0 +1,144 @@
+{
+  "name": "unplugin-legacy-swc",
+  "version": "0.0.1",
+  "description": "Fast legacy browser support for Vite, Rolldown, Rsbuild, Rspack, Webpack, Rollup, esbuild and Farm, powered by SWC Next. Options aligned with @vitejs/plugin-legacy.",
+  "keywords": [
+    "esbuild",
+    "farm",
+    "legacy",
+    "polyfills",
+    "rolldown",
+    "rollup",
+    "rsbuild",
+    "rspack",
+    "swc",
+    "swc-next",
+    "systemjs",
+    "unplugin",
+    "vite",
+    "webpack"
+  ],
+  "homepage": "https://github.com/CaiPeng1989/unplugin-legacy-swc#readme",
+  "bugs": {
+    "url": "https://github.com/CaiPeng1989/unplugin-legacy-swc/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "CaiPeng1989",
+    "url": "https://github.com/CaiPeng1989"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CaiPeng1989/unplugin-legacy-swc.git"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/*",
+        "./*"
+      ]
+    }
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./vite": "./dist/vite.js",
+    "./rspack": "./dist/rspack.js",
+    "./webpack": "./dist/webpack.js",
+    "./rollup": "./dist/rollup.js",
+    "./rolldown": "./dist/rolldown.js",
+    "./esbuild": "./dist/esbuild.js",
+    "./farm": "./dist/farm.js",
+    "./types": "./dist/types.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown -w",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "release": "bumpp",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "@jridgewell/remapping": "^2.3.5",
+    "@swc-next/core": "^0.12.0",
+    "@swc/helpers": "^0.5.24",
+    "browserslist": "^4.30.0",
+    "browserslist-to-esbuild": "^2.1.1",
+    "core-js": "^3.52.0",
+    "esbuild": "^0.28.2",
+    "magic-string": "^1.5.3",
+    "picocolors": "^1.1.1",
+    "systemjs": "^6.15.1",
+    "unplugin": "^3.8.0"
+  },
+  "devDependencies": {
+    "@farmfe/core": "^2.0.2",
+    "@rsbuild/core": "^2.3.10",
+    "@rspack/core": "^2.3.7",
+    "@swc/core": "^1.16.32",
+    "@types/node": "^26.6.12",
+    "bumpp": "^12.3.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "rolldown": "^1.6.0",
+    "rollup": "^5.2.1",
+    "taze": "^21.4.0",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "webpack": "^5.114.4"
+  },
+  "peerDependencies": {
+    "@farmfe/core": ">=1",
+    "@rspack/core": ">=1",
+    "@swc/core": "^1.13.0",
+    "rolldown": "*",
+    "rollup": "^3 || ^4 || ^5",
+    "vite": ">=5",
+    "webpack": "^5"
+  },
+  "peerDependenciesMeta": {
+    "@farmfe/core": {
+      "optional": true
+    },
+    "@swc/core": {
+      "optional": true
+    },
+    "@rspack/core": {
+      "optional": true
+    },
+    "rolldown": {
+      "optional": true
+    },
+    "rollup": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "webpack": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "packageManager": "pnpm@12.31.0"
+}
